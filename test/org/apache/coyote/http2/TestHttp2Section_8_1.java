@@ -298,7 +298,7 @@ public class TestHttp2Section_8_1 extends Http2TestBase {
         parser.readFrame();
 
         String trace = output.getTrace();
-        Assert.assertTrue(trace, trace.contains("3-Header-[:status]-[400]"));
+        Assert.assertTrue(trace, trace.contains("0-Goaway-[3]-[1]-"));
     }
 
 
@@ -322,7 +322,7 @@ public class TestHttp2Section_8_1 extends Http2TestBase {
         parser.readFrame();
 
         String trace = output.getTrace();
-        Assert.assertTrue(trace, trace.contains("3-Header-[:status]-[400]"));
+        Assert.assertTrue(trace, trace.contains("0-Goaway-[3]-[1]-"));
     }
 
 
@@ -551,6 +551,37 @@ public class TestHttp2Section_8_1 extends Http2TestBase {
         headers.add(new Header(":authority", "localhost:" + getPort()));
         headers.add(new Header(":path", "/simple"));
         headers.add(new Header("host", "localhost:" + getPort()));
+
+        doInvalidPseudoHeaderTest(headers, "0-Goaway-[3]-[1]-");
+    }
+
+
+    @Test
+    public void testAuthorityHeaderMissing() throws Exception {
+        // Every HTTP/2 request must provide an authority, either via the
+        // ":authority" pseudo header or a "host" header. A request that
+        // provides neither must be rejected.
+        http2Connect();
+
+        List<Header> headers = new ArrayList<>(3);
+        headers.add(new Header(":method", Method.GET));
+        headers.add(new Header(":scheme", "http"));
+        headers.add(new Header(":path", "/simple"));
+
+        doInvalidPseudoHeaderTest(headers, "0-Goaway-[3]-[1]-");
+    }
+
+
+    @Test
+    public void testAuthorityHeaderMissingTls() throws Exception {
+        // Over TLS a request without an authority would skip the (strict) SNI
+        // check and be mapped to the default host. It must be rejected.
+        http2Connect(true);
+
+        List<Header> headers = new ArrayList<>(3);
+        headers.add(new Header(":method", Method.GET));
+        headers.add(new Header(":scheme", "https"));
+        headers.add(new Header(":path", "/simple"));
 
         doInvalidPseudoHeaderTest(headers, "0-Goaway-[3]-[1]-");
     }
